@@ -148,7 +148,7 @@ async function life(w: World, kind: Kind) {
 
   // Sleep
   const day = 24 * 60 * MINUTE;
-  for (const [about, body] of Object.entries({ 'a name with a slip': { wakeat: 1 }, 'a repeat with no wake': { everyMinutes: 60, awakeMinutes: 5 }, 'too short a repeat': { wakeAt: 1, everyMinutes: 5, awakeMinutes: 1 } })) await post(`A: sleep, ${about}`, on(a, 'sleep'), body);
+  for (const [about, body] of Object.entries({ 'a name with a slip': { wakeat: 1 }, 'a repeat with no wake': { everyMinutes: 60, awakeMinutes: 5 }, 'too short a repeat': { wakeAt: 1, everyMinutes: 5, awakeMinutes: 1 }, 'a list': [] })) await post(`A: sleep, ${about}`, on(a, 'sleep'), body);
   paid.delete(a);
   await post('A: sleep until a time that is not paid for', on(a, 'sleep'), { wakeAt: Math.floor(Date.now() / 1e6) * 1e6 + 1e6 + day });
   await post('A: sleep', on(a, 'sleep'), {});
@@ -514,4 +514,20 @@ test('over 8 MiB of leases no lease is opened, while ticks, a sleep and a close 
   await w.until('the other home is closed', () => w.lease(b).state === 'closed', 60_000);
   assert.equal(w.homes().find((it) => it.homeId === w.lease(b).homeId)!.paidOnce, true);
   assert.ok(size() > LIMIT);
+});
+
+/** An RSA key with exponent 1: `normalizeSshKeys` refuses it, since sshd would and the renter would pay for a home they cannot log into. */
+test('a home with an RSA key sshd would refuse is refused by both hosts', { skip, todo: 'the Rattle host takes it: is_key in boxes.rt checks only that exponent and modulus are there (#3171)', timeout: 60_000 }, async (t) => {
+  const field = (b: Buffer) => {
+    const h = Buffer.alloc(4);
+    h.writeUInt32BE(b.length, 0);
+    return Buffer.concat([h, b]);
+  };
+  const weak = 'ssh-rsa ' + Buffer.concat([field(Buffer.from('ssh-rsa')), field(Buffer.from([1])), field(Buffer.concat([Buffer.from([0, 0x80]), Buffer.alloc(126, 1)]))]).toString('base64');
+  for (const kind of KINDS) {
+    const w = await World.make(t);
+    await w.start(kind);
+    assert.equal((await w.open({ image: 'charter-home', args: { SSH_KEYS: weak } })).status, 400, kind);
+    await w.kill();
+  }
 });

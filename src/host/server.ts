@@ -344,6 +344,7 @@ export function sleepHandler(deps: HostDeps): express.RequestHandler {
     const { store, now } = deps;
     const lease = leaseOf(deps, req);
     if (!lease) return void res.status(404).json({ error: 'not_found' });
+    if (Array.isArray(req.body)) return void res.status(400).json({ error: 'bad_request' });
     const { allowShort, ...body } = (typeof req.body === 'object' && req.body !== null ? req.body : {}) as Record<string, unknown>;
     const ask = parseSleep(body);
     if (!ask) return void res.status(400).json({ error: 'bad_request' });
